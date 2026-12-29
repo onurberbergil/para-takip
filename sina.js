@@ -1,0 +1,34 @@
+const M = require('./mantik.js'), a = require('assert');
+for (const [s, k] of [['1.250,50', 125050], ['1250,5', 125050], ['1250.50', 125050], ['1.250', 125000], ['1.250.000', 125000000], ['12.5', 1250], ['0', null], ['abc', null], ['-5', null], ['1,234', null], [' 99 TL', 9900], ['', null], ['.', null]]) a.strictEqual(M.kurus(s), k, s);
+a.strictEqual(M.sonraki('2027-01-31', 'ay', 31), '2027-02-28');
+a.strictEqual(M.sonraki('2027-02-28', 'ay', 31), '2027-03-31');
+a.strictEqual(M.sonraki('2026-12-15', 'ay', 15), '2027-01-15');
+a.strictEqual(M.sonraki('2026-12-29', 'hafta'), '2027-01-05');
+a.strictEqual(M.sonraki('2028-02-29', 'yil', 29), '2029-02-28');
+a.strictEqual(M.gunFark('2026-12-29', '2027-01-01'), 3);
+const v = M.bos();
+v.hareketler.push({ id: 'g', tur: 'gelir', tutar: 500000, tarih: '2026-12-01', kategori: 'Maaş' });
+const o = { id: 'o', ad: 'Kira', tutar: 100000, vade: '2026-12-31', gun: 31, tekrar: 'ay', kategori: 'Ev', adet: 2 };
+v.odemeler.push(o);
+M.ode(v, o, 100000, '2026-12-29', 'h1'); a.deepStrictEqual([o.vade, o.adet, !!o.bitti], ['2027-01-31', 1, false]);
+M.ode(v, o, 110000, '2026-12-30', 'h2'); a.deepStrictEqual([o.vade, o.adet, o.bitti], ['2027-01-31', 0, true]);
+M.hareketSil(v, 'h1'); a.strictEqual(o.bitti, true);            // eskisi silinince son ödeme bozulmaz
+M.hareketSil(v, 'h2'); a.deepStrictEqual([o.vade, o.adet, o.bitti], ['2027-01-31', 1, false]);
+v.borclar.push({ id: 'b', tur: 'borc', kisi: 'Ali', tutar: 30000, vade: '2027-01-05' });
+v.hareketler.push({ id: 'p', tur: 'gider', tutar: 10000, tarih: '2026-12-10', kategori: 'Borç', borcId: 'b' });
+v.hareketler.push({ id: 'p2', tur: 'gider', tutar: 5000, tarih: '2026-12-11', kategori: 'Borç', borcId: 'b', sayma: true });
+a.deepStrictEqual(M.borcToplam(v), { borc: 15000, alacak: 0 });
+const z = M.ayOzet(v, '2026-12'); a.deepStrictEqual([z.gelir, z.gider, z.kalan], [500000, 10000, 490000]);
+a(M.dogrula(JSON.parse(JSON.stringify(v)))); a(!M.dogrula({ surum: 1 })); a(!M.dogrula(null));
+a(M.ics(v).includes('BYMONTHDAY=28,29,30,31;BYSETPOS=-1;COUNT=1')); a(M.csv(v).includes('5000,00'));
+const w = M.tamamla({ surum: 1, hareketler: [], borclar: [], odemeler: [] }); a(M.dogrula(w)); a.deepStrictEqual(w.butce, {});
+w.baslangic = -5000;
+w.hareketler.push({ id: '1', tur: 'gelir', tutar: 20000, tarih: '2026-12-01' }, { id: '2', tur: 'gider', tutar: 3000, tarih: '2027-01-02' });
+a.strictEqual(M.eldeki(w, '2026-12-29'), 15000); a.strictEqual(M.eldeki(w, '2027-01-02'), 12000);
+w.odemeler.push({ id: 'x', tutar: 100, vade: '2026-12-10', gun: 10, tekrar: 'hafta' }, { id: 'y', tutar: 1000, vade: '2026-12-01', gun: 1, tekrar: 'hafta', adet: 2 },
+  { id: 'z', tutar: 7, vade: '2026-11-30', tekrar: 'tek' }, { id: 'm', tur: 'gelir', tutar: 900, vade: '2026-12-31', gun: 31, tekrar: 'ay' }, { id: 's', tutar: 5, vade: '2027-01-01', gun: 1, tekrar: 'ay' });
+a.strictEqual(M.bekleyen(w, 'gider', M.aySonu('2026-12')), 400 + 2000 + 7); a.strictEqual(M.bekleyen(w, 'gelir', '2026-12-31'), 900);
+M.ode(w, w.odemeler[3], 900, '2026-12-31', 'mm'); a.strictEqual(w.hareketler.at(-1).tur, 'gelir'); a.strictEqual(w.odemeler[3].vade, '2027-01-31');
+a.deepStrictEqual(M.sonAylar(w, '2027-01', 2).map(x => [x.ay, x.kalan]), [['2027-01', -3000], ['2026-12', 20900]]);
+a(!M.dogrula({ ...w, butce: { A: 'x' } })); a(!M.dogrula({ ...w, kategoriler: { gider: [1], gelir: [] } }));
+console.log('Hepsi geçti');
