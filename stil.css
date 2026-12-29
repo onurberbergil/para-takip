@@ -77,3 +77,13 @@ tr:last-child td{border-bottom:0}
 .etiketler{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .etiketler button{border:1px solid var(--cizgi);border-radius:20px;padding:8px 14px;min-height:44px;font-size:15px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.bag{color:var(--ana);text-decoration:underline;padding:6px 2px}
+.kod{font:600 17px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+.adim{margin:0;padding-left:36px}.adim li{margin-bottom:6px}
+.dugme:disabled{opacity:.6}
+body.gizli main,body.gizli #sekmeler,body.gizli #ekle,body.gizli #pencere{visibility:hidden}
+#kilit{max-width:none;max-height:none;width:100vw;height:100dvh;margin:0;border-radius:0}
+#kilit form{max-width:340px;margin:0 auto;padding-top:calc(env(safe-area-inset-top) + 14vh);text-align:center}
+#kilit img{border-radius:20px;display:block;margin:0 auto 12px}#kilit b{display:block;font-size:22px;margin-bottom:24px}
+#kilit input{text-align:center;font-size:24px;letter-spacing:.2em}

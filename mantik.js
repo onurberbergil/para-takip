@@ -33,7 +33,7 @@
     return Math.round((f(b) - f(a)) / 864e5);
   };
 
-  const bos = () => ({ surum: 1, hareketler: [], borclar: [], odemeler: [], sonYedek: '', baslangic: 0, butce: {}, kategoriler: { gider: [], gelir: [] }, hesaplar: [], transferler: [] });
+  const bos = () => ({ surum: 1, hareketler: [], borclar: [], odemeler: [], sonYedek: '', baslangic: 0, butce: {}, kategoriler: { gider: [], gelir: [] }, hesaplar: [], transferler: [], varliklar: [], silinen: {}, ayarG: {} });
   // Eski yedekte olmayan alanları tamamlar
   function tamamla(v) {
     const b = bos(), y = { ...b, ...v, kategoriler: { ...b.kategoriler, ...(v.kategoriler || {}) } };
@@ -132,7 +132,8 @@
     if (v.kategoriler !== undefined && !['gider', 'gelir'].every(k => d((v.kategoriler || {})[k]) && v.kategoriler[k].every(x => typeof x === 'string'))) return false;
     if (v.hesaplar !== undefined && !(d(v.hesaplar) && v.hesaplar.every(h => h && typeof h.id === 'string' && h.id && Number.isInteger(h.baslangic) && ['para', 'kart', 'birikim'].includes(h.tip) && (!h.hedef || n(h.hedef)) && (!h.hedefGun || t(h.hedefGun))))) return false;
     if (v.transferler !== undefined && !(d(v.transferler) && v.transferler.every(a => a && a.id && n(a.tutar) && t(a.tarih) && a.kaynak !== a.hedef &&
-      [a.kaynak, a.hedef].every(x => (v.hesaplar || []).some(h => h.id === x))))) return false;
+      [a.kaynak, a.hedef].every(x => x === 'varlik' || (v.hesaplar || []).some(h => h.id === x))))) return false;
+    if (v.varliklar !== undefined && !(d(v.varliklar) && v.varliklar.every(x => x && x.id && n(x.miktar) && ['GRAM', 'BILEZIK', 'CEYREK', 'YARIM', 'TAM', 'USD', 'EUR'].includes(x.birim)))) return false;
     return v.hareketler.every(h => h && h.id && n(h.tutar) && t(h.tarih) && ['gelir', 'gider'].includes(h.tur)) &&
       v.borclar.every(b => b && b.id && n(b.tutar) && ['borc', 'alacak'].includes(b.tur)) &&
       v.odemeler.every(o => o && o.id && n(o.tutar) && t(o.vade) && ['tek', 'hafta', 'ay', 'yil'].includes(o.tekrar));
