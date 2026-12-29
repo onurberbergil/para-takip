@@ -21,10 +21,24 @@ a.deepStrictEqual(M.borcToplam(v), { borc: 15000, alacak: 0 });
 const z = M.ayOzet(v, '2026-12'); a.deepStrictEqual([z.gelir, z.gider, z.kalan], [500000, 10000, 490000]);
 a(M.dogrula(JSON.parse(JSON.stringify(v)))); a(!M.dogrula({ surum: 1 })); a(!M.dogrula(null));
 a(M.ics(v).includes('BYMONTHDAY=28,29,30,31;BYSETPOS=-1;COUNT=1')); a(M.csv(v).includes('5000,00'));
-const w = M.tamamla({ surum: 1, hareketler: [], borclar: [], odemeler: [] }); a(M.dogrula(w)); a.deepStrictEqual(w.butce, {});
-w.baslangic = -5000;
+const w = M.tamamla({ surum: 1, hareketler: [], borclar: [], odemeler: [], baslangic: -5000 }); a(M.dogrula(w)); a.deepStrictEqual(w.butce, {});
+a.strictEqual(w.hesaplar[0].baslangic, -5000); a.strictEqual(M.tamamla(w).hesaplar[0].baslangic, -5000);
 w.hareketler.push({ id: '1', tur: 'gelir', tutar: 20000, tarih: '2026-12-01' }, { id: '2', tur: 'gider', tutar: 3000, tarih: '2027-01-02' });
-a.strictEqual(M.eldeki(w, '2026-12-29'), 15000); a.strictEqual(M.eldeki(w, '2027-01-02'), 12000);
+a.strictEqual(M.bakiye(w, 'ana', '2026-12-29'), 15000); a.strictEqual(M.bakiye(w, 'ana', '2027-01-02'), 12000);
+{ // kart harcaması gider sayılır, kart ödemesi sayılmaz; birikim elden düşer
+  const k = M.tamamla(JSON.parse(JSON.stringify(w))), g = '2026-12-20';
+  k.hesaplar.push({ id: 'k', ad: 'Kart', tip: 'kart', baslangic: 0 }, { id: 'b', ad: 'Tatil', tip: 'birikim', baslangic: 0, hedef: 12000 });
+  k.hareketler.push({ id: '3', tur: 'gider', tutar: 4000, tarih: g, kategori: 'Market', hesap: 'k' });
+  k.transferler.push({ id: 't', tarih: g, tutar: 1500, kaynak: 'ana', hedef: 'k' }, { id: 't2', tarih: g, tutar: 2000, kaynak: 'ana', hedef: 'b' });
+  a.deepStrictEqual(M.toplamlar(k, g), { para: 11500, kart: -2500, birikim: 2000 });
+  a.strictEqual(M.ayOzet(k, '2026-12').gider, 4000); a(M.dogrula(k)); a(M.hesapKullaniliyor(k, 'b'));
+  a(!M.dogrula({ ...k, transferler: [{ id: 't', tarih: g, tutar: 5, kaynak: 'ana', hedef: 'yok' }] }));
+  a(M.csv(k).includes('"Kart";40,00'));
+  k.hareketler.push({ id: '4', tur: 'gider', tutar: 4500, tarih: '2026-12-21', kategori: 'Market', hesap: 'k' });
+  a.deepStrictEqual(M.sik(k, '2026-12-29', 5).map(h => h.id), ['4']); a.strictEqual(M.sik(k, '2027-06-01', 5).length, 0);
+  a.strictEqual(M.yilAylari(k, 2026)[11].gider, 8500); a.strictEqual(M.ayOzet(k, '2026').gider, 8500);
+}
+a.strictEqual(M.aylikGereken(100000, '2026-12-29', '2027-03-01'), 33400); a.strictEqual(M.aylikGereken(5000, '2026-12-29', '2026-12-30'), 5000); a.strictEqual(M.aylikGereken(0, '2026-12-29', '2027-03-01'), 0);
 w.odemeler.push({ id: 'x', tutar: 100, vade: '2026-12-10', gun: 10, tekrar: 'hafta' }, { id: 'y', tutar: 1000, vade: '2026-12-01', gun: 1, tekrar: 'hafta', adet: 2 },
   { id: 'z', tutar: 7, vade: '2026-11-30', tekrar: 'tek' }, { id: 'm', tur: 'gelir', tutar: 900, vade: '2026-12-31', gun: 31, tekrar: 'ay' }, { id: 's', tutar: 5, vade: '2027-01-01', gun: 1, tekrar: 'ay' });
 a.strictEqual(M.bekleyen(w, 'gider', M.aySonu('2026-12')), 400 + 2000 + 7); a.strictEqual(M.bekleyen(w, 'gelir', '2026-12-31'), 900);

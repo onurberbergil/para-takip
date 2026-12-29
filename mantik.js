@@ -33,14 +33,49 @@
     return Math.round((f(b) - f(a)) / 864e5);
   };
 
-  const bos = () => ({ surum: 1, hareketler: [], borclar: [], odemeler: [], sonYedek: '', baslangic: 0, butce: {}, kategoriler: { gider: [], gelir: [] } });
+  const bos = () => ({ surum: 1, hareketler: [], borclar: [], odemeler: [], sonYedek: '', baslangic: 0, butce: {}, kategoriler: { gider: [], gelir: [] }, hesaplar: [], transferler: [] });
   // Eski yedekte olmayan alanları tamamlar
-  const tamamla = v => { const b = bos(); return { ...b, ...v, kategoriler: { ...b.kategoriler, ...(v.kategoriler || {}) } }; };
+  function tamamla(v) {
+    const b = bos(), y = { ...b, ...v, kategoriler: { ...b.kategoriler, ...(v.kategoriler || {}) } };
+    // İlk sürümde tek "elimdeki para" vardı: o tutar ana hesabın başlangıcı olur
+    if (!y.hesaplar.some(h => h.tip === 'para')) y.hesaplar = [{ id: 'ana', ad: 'Nakit ve banka', tip: 'para', baslangic: y.baslangic || 0 }, ...y.hesaplar];
+    y.baslangic = 0;
+    return y;
+  }
   const topla = l => l.reduce((t, x) => t + x.tutar, 0);
   const sayilan = v => v.hareketler.filter(h => !h.sayma);
 
-  // Eldeki para: başlangıç tutarı + bugüne kadarki bütün gelir − gider
-  const eldeki = (v, gun) => sayilan(v).filter(h => h.tarih <= gun).reduce((t, h) => t + (h.tur === 'gelir' ? h.tutar : -h.tutar), v.baslangic || 0);
+  // Hesabı yazılmamış ya da hesabı kalmamış kayıt ilk para hesabına sayılır
+  const hesapBul = (v, id) => v.hesaplar.find(h => h.id === id) || v.hesaplar.find(h => h.tip === 'para');
+  // Bir hesabın 'gun' sonundaki bakiyesi; kredi kartında borç eksi görünür
+  function bakiye(v, id, gun) {
+    let t = v.hesaplar.find(h => h.id === id).baslangic;
+    for (const h of v.hareketler) if (!h.sayma && h.tarih <= gun && hesapBul(v, h.hesap).id === id) t += h.tur === 'gelir' ? h.tutar : -h.tutar;
+    for (const a of v.transferler) if (a.tarih <= gun) { if (a.hedef === id) t += a.tutar; if (a.kaynak === id) t -= a.tutar; }
+    return t;
+  }
+  function toplamlar(v, gun) {
+    const t = { para: 0, kart: 0, birikim: 0 };
+    v.hesaplar.forEach(h => { t[h.tip] += bakiye(v, h.id, gun); });
+    return t;
+  }
+  const hesapKullaniliyor = (v, id) => v.hareketler.some(h => h.hesap === id) || v.transferler.some(a => a.kaynak === id || a.hedef === id);
+  // Hedefe yetişmek için ayda ne ayırmalı
+  function aylikGereken(kalan, bugunku, hedefGun) {
+    if (kalan <= 0) return 0;
+    const [y1, a1] = bugunku.split('-').map(Number), [y2, a2] = hedefGun.split('-').map(Number);
+    return Math.ceil(kalan / Math.max(1, (y2 - y1) * 12 + a2 - a1) / 100) * 100;
+  }
+  // Son 90 günde en az iki kez girilen aynı kayıtlar (hızlı giriş)
+  function sik(v, gun, n) {
+    const m = new Map();
+    v.hareketler.forEach(h => {
+      if (h.borcId || h.odemeId || h.tarih > gun || gunFark(h.tarih, gun) > 90) return;
+      const k = [h.tur, h.kategori, (h.not || '').toLocaleLowerCase('tr')].join('|'), x = m.get(k) || { say: 0, h };
+      x.say++; if (h.tarih >= x.h.tarih) x.h = h; m.set(k, x);
+    });
+    return [...m.values()].filter(x => x.say > 1).sort((a, b) => b.say - a.say).slice(0, n).map(x => x.h);
+  }
   // 'son' gününe kadar beklenen düzenli gelir ya da ödeme (gecikenler dahil, haftalık olanların her biri)
   function bekleyen(v, tur, son) {
     let t = 0;
@@ -51,6 +86,7 @@
     return t;
   }
   const aySonu = ay => { const [y, a] = ay.split('-').map(Number); return ay + '-' + iki(ayGun(y, a)); };
+  const yilAylari = (v, y) => Array.from({ length: 12 }, (_, i) => y + '-' + iki(i + 1)).map(m => { const o = ayOzet(v, m); return { ay: m, gelir: o.gelir, gider: o.gider, kalan: o.kalan }; });
   function sonAylar(v, ay, n) {
     const [y, a] = ay.split('-').map(Number);
     return Array.from({ length: n }, (_, i) => { const m = bugun(new Date(y, a - 1 - i, 1)).slice(0, 7), o = ayOzet(v, m); return { ay: m, gelir: o.gelir, gider: o.gider, kalan: o.kalan }; });
@@ -71,8 +107,8 @@
   }
 
   // Fatura/taksit ödendi: gider hareketi yazar, vadeyi ilerletir
-  function ode(v, o, tutar, tarih, id) {
-    v.hareketler.push({ id, tur: o.tur || 'gider', tutar, tarih, kategori: o.kategori, not: o.ad, odemeId: o.id, vade: o.vade });
+  function ode(v, o, tutar, tarih, id, hesap) {
+    v.hareketler.push({ id, tur: o.tur || 'gider', tutar, tarih, kategori: o.kategori, not: o.ad, odemeId: o.id, vade: o.vade, ...(hesap ? { hesap } : {}) });
     if (o.adet) o.adet--;
     if (o.tekrar === 'tek' || o.adet === 0) o.bitti = true;
     else o.vade = sonraki(o.vade, o.tekrar, o.gun);
@@ -94,6 +130,9 @@
     if (v.baslangic !== undefined && !Number.isInteger(v.baslangic)) return false;
     if (v.butce !== undefined && !(v.butce && typeof v.butce === 'object' && Object.values(v.butce).every(n))) return false;
     if (v.kategoriler !== undefined && !['gider', 'gelir'].every(k => d((v.kategoriler || {})[k]) && v.kategoriler[k].every(x => typeof x === 'string'))) return false;
+    if (v.hesaplar !== undefined && !(d(v.hesaplar) && v.hesaplar.every(h => h && typeof h.id === 'string' && h.id && Number.isInteger(h.baslangic) && ['para', 'kart', 'birikim'].includes(h.tip) && (!h.hedef || n(h.hedef)) && (!h.hedefGun || t(h.hedefGun))))) return false;
+    if (v.transferler !== undefined && !(d(v.transferler) && v.transferler.every(a => a && a.id && n(a.tutar) && t(a.tarih) && a.kaynak !== a.hedef &&
+      [a.kaynak, a.hedef].every(x => (v.hesaplar || []).some(h => h.id === x))))) return false;
     return v.hareketler.every(h => h && h.id && n(h.tutar) && t(h.tarih) && ['gelir', 'gider'].includes(h.tur)) &&
       v.borclar.every(b => b && b.id && n(b.tutar) && ['borc', 'alacak'].includes(b.tur)) &&
       v.odemeler.every(o => o && o.id && n(o.tutar) && t(o.vade) && ['tek', 'hafta', 'ay', 'yil'].includes(o.tekrar));
@@ -103,8 +142,8 @@
     // Excel formül sanmasın diye = + - @ ile başlayan metnin önüne ' konur
     const q = s => { s = String(s ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
     const l = [...v.hareketler].sort((a, b) => a.tarih < b.tarih ? -1 : 1);
-    return '\ufeffTarih;Tür;Kategori;Not;Tutar\r\n' + l.map(h => [h.tarih, (h.tur === 'gelir' ? 'Gelir' : 'Gider') + (h.sayma ? ' (toplama katılmaz)' : ''),
-      q(h.kategori), q(h.not), (h.tutar / 100).toFixed(2).replace('.', ',')].join(';')).join('\r\n');
+    return '\ufeffTarih;Tür;Kategori;Not;Hesap;Tutar\r\n' + l.map(h => [h.tarih, (h.tur === 'gelir' ? 'Gelir' : 'Gider') + (h.sayma ? ' (toplama katılmaz)' : ''),
+      q(h.kategori), q(h.not), q((hesapBul(v, h.hesap) || {}).ad), (h.tutar / 100).toFixed(2).replace('.', ',')].join(';')).join('\r\n');
   }
 
   // iPhone Takvim'e hatırlatma: vadeden bir gün önce ve vade günü 09:00
@@ -135,6 +174,6 @@
     return sat.join('\r\n') + '\r\n';
   }
 
-  const M = { tamamla, eldeki, bekleyen, aySonu, sonAylar, kurus, tl, bugun, sonraki, gunFark, bos, ayOzet, borcOdenen, borcKalan, borcToplam, ode, hareketSil, dogrula, csv, ics };
+  const M = { hesapBul, bakiye, toplamlar, hesapKullaniliyor, aylikGereken, sik, yilAylari, tamamla, bekleyen, aySonu, sonAylar, kurus, tl, bugun, sonraki, gunFark, bos, ayOzet, borcOdenen, borcKalan, borcToplam, ode, hareketSil, dogrula, csv, ics };
   if (typeof module !== 'undefined') module.exports = M; else kok.M = M;
 })(this);

@@ -44,7 +44,7 @@ dialog{border:0;padding:0;color:inherit;background:var(--zemin);width:100%;max-w
 dialog::backdrop{background:#0008}
 dialog form{padding:18px 16px calc(env(safe-area-inset-bottom) + 18px)}
 .bas{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
-.bas b{font-size:20px}.bas button{color:var(--ana);min-height:44px;padding:0 6px}
+.bas b{font-size:20px;outline:0}.bas button{color:var(--ana);min-height:44px;padding:0 6px}
 label{display:block;margin-bottom:12px;font-size:14px;color:var(--soluk)}
 label input,label select,.ara{display:block;width:100%;margin-top:5px;padding:12px;min-height:48px;font-size:17px;color:var(--yazi);border:1px solid var(--cizgi);border-radius:12px;background:var(--kart);-webkit-appearance:none;appearance:none}
 .ara{margin:0 0 12px}
@@ -67,6 +67,13 @@ th:first-child,td:first-child{text-align:left;padding-left:16px}th:last-child,td
 tr:last-child td{border-bottom:0}
 .oran i.asti{background:var(--gider)}
 .tahmin{border-top:1px solid var(--cizgi);margin-top:14px;padding-top:12px;display:flex;justify-content:space-between;gap:10px}
+.ust{display:flex;gap:12px;align-items:center;margin-bottom:6px}
+.ust .secim{flex:1;margin:0}
+.secim button{flex:1;padding:9px 4px;border-radius:10px;font-size:15px;min-height:40px}
+.secim button[aria-pressed]{background:var(--kart);font-weight:600}
+.cark{width:44px;height:44px;color:var(--ana)}.cark svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+[hidden]{display:none!important}
+.hizli{margin:0 0 14px}
 .etiketler{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .etiketler button{border:1px solid var(--cizgi);border-radius:20px;padding:8px 14px;min-height:44px;font-size:15px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
