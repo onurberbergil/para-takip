@@ -33,7 +33,7 @@
     return Math.round((f(b) - f(a)) / 864e5);
   };
 
-  const bos = () => ({ surum: 1, hareketler: [], borclar: [], odemeler: [], sonYedek: '', baslangic: 0, butce: {}, kategoriler: { gider: [], gelir: [] }, hesaplar: [], transferler: [], varliklar: [], silinen: {}, ayarG: {} });
+  const bos = () => ({ surum: 1, hareketler: [], borclar: [], odemeler: [], sonYedek: '', baslangic: 0, butce: {}, butceHafta: {}, kategoriler: { gider: [], gelir: [] }, hesaplar: [], transferler: [], varliklar: [], silinen: {}, ayarG: {} });
   // Eski yedekte olmayan alanları tamamlar
   function tamamla(v) {
     const b = bos(), y = { ...b, ...v, kategoriler: { ...b.kategoriler, ...(v.kategoriler || {}) } };
@@ -103,6 +103,19 @@
     l.filter(h => h.tur === 'gider').forEach(h => { k[h.kategori] = (k[h.kategori] || 0) + h.tutar; });
     return { gelir, gider, kalan: gelir - gider, kategoriler: Object.entries(k).sort((a, b) => b[1] - a[1]) };
   }
+  // Bugün harcanabilecek para: (ay sonu tahmini − vadesi gelen borç − birikime ayrılan) / kalan gün.
+  // Fatura ve borç ödemesi günlük harcama sayılmaz; onlar zaten bekleyenlerden düşülür.
+  function gunluk(v, gun) {
+    const ay = gun.slice(0, 7), son = aySonu(ay), o = ayOzet(v, ay), gelirB = bekleyen(v, 'gelir', son), odeme = bekleyen(v, 'gider', son), n = gunFark(gun, son) + 1;
+    const borc = v.borclar.filter(b => b.tur === 'borc' && b.vade && b.vade <= son).reduce((t, b) => t + borcKalan(v, b), 0);
+    const bir = id => v.hesaplar.some(h => h.id === id && h.tip === 'birikim');
+    const birikim = v.transferler.filter(a => a.tarih.startsWith(ay)).reduce((t, a) => t + (bir(a.hedef) ? a.tutar : 0) - (bir(a.kaynak) ? a.tutar : 0), 0);
+    const bugunku = topla(sayilan(v).filter(h => h.tur === 'gider' && h.tarih === gun && !h.odemeId && !h.borcId));
+    const toplam = o.kalan + gelirB - odeme - borc - birikim, lira = k => Math.max(0, Math.floor(k / 100) * 100), pay = lira((toplam + bugunku) / n);
+    return { gelirVar: o.gelir + gelirB > 0, gelir: o.gelir, gelirB, gider: o.gider, odeme, borc, birikim, toplam, bugunku, pay, kalan: pay - bugunku, gun: n, yarin: n > 1 ? lira(toplam / (n - 1)) : 0 };
+  }
+  // Yalnız rakam ya da IBAN ise aradaki boşluklar atılır: banka uygulaması boşluklu numarayı kabul etmeyebilir
+  const numara = s => { s = String(s || '').trim(); return /^(TR)?[\d\s]+$/i.test(s) ? s.replace(/\s/g, '').toUpperCase() : s; };
   const borcOdenen = (v, id) => topla(v.hareketler.filter(h => h.borcId === id));
   const borcKalan = (v, b) => Math.max(0, b.tutar - borcOdenen(v, b.id));
   function borcToplam(v) {
@@ -133,6 +146,7 @@
     if (!v || v.surum !== 1 || !d(v.hareketler) || !d(v.borclar) || !d(v.odemeler)) return false;
     if (v.baslangic !== undefined && !Number.isInteger(v.baslangic)) return false;
     if (v.butce !== undefined && !(v.butce && typeof v.butce === 'object' && Object.values(v.butce).every(n))) return false;
+    if (v.butceHafta !== undefined && !(v.butceHafta && typeof v.butceHafta === 'object' && Object.values(v.butceHafta).every(n))) return false;
     if (v.kategoriler !== undefined && !['gider', 'gelir'].every(k => d((v.kategoriler || {})[k]) && v.kategoriler[k].every(x => typeof x === 'string'))) return false;
     if (v.hesaplar !== undefined && !(d(v.hesaplar) && v.hesaplar.every(h => h && typeof h.id === 'string' && h.id && Number.isInteger(h.baslangic) && ['para', 'kart', 'birikim'].includes(h.tip) && (!h.hedef || n(h.hedef)) && (!h.hedefGun || t(h.hedefGun))))) return false;
     if (v.transferler !== undefined && !(d(v.transferler) && v.transferler.every(a => a && a.id && n(a.tutar) && t(a.tarih) && a.kaynak !== a.hedef &&
@@ -140,7 +154,7 @@
     if (v.varliklar !== undefined && !(d(v.varliklar) && v.varliklar.every(x => x && x.id && n(x.miktar) && ['GRAM', 'BILEZIK', 'CEYREK', 'YARIM', 'TAM', 'USD', 'EUR'].includes(x.birim)))) return false;
     return v.hareketler.every(h => h && h.id && n(h.tutar) && t(h.tarih) && ['gelir', 'gider'].includes(h.tur)) &&
       v.borclar.every(b => b && b.id && n(b.tutar) && ['borc', 'alacak'].includes(b.tur)) &&
-      v.odemeler.every(o => o && o.id && n(o.tutar) && t(o.vade) && ['tek', 'hafta', 'ay', 'yil'].includes(o.tekrar));
+      v.odemeler.every(o => o && o.id && n(o.tutar) && t(o.vade) && (o.abone === undefined || typeof o.abone === 'string') && ['tek', 'hafta', 'ay', 'yil'].includes(o.tekrar));
   }
 
   function csv(v) {
@@ -179,6 +193,6 @@
     return sat.join('\r\n') + '\r\n';
   }
 
-  const M = { hesapBul, bakiye, toplamlar, hesapKullaniliyor, aylikGereken, sik, yilAylari, tamamla, bekleyen, aySonu, sonAylar, kurus, tl, bugun, sonraki, gunFark, bos, ayOzet, aralikOzet, haftaBasi, gunEkle, borcOdenen, borcKalan, borcToplam, ode, hareketSil, dogrula, csv, ics };
+  const M = { gunluk, numara, hesapBul, bakiye, toplamlar, hesapKullaniliyor, aylikGereken, sik, yilAylari, tamamla, bekleyen, aySonu, sonAylar, kurus, tl, bugun, sonraki, gunFark, bos, ayOzet, aralikOzet, haftaBasi, gunEkle, borcOdenen, borcKalan, borcToplam, ode, hareketSil, dogrula, csv, ics };
   if (typeof module !== 'undefined') module.exports = M; else kok.M = M;
 })(this);

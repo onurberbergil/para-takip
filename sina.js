@@ -52,4 +52,20 @@ a(!M.dogrula({ ...w, butce: { A: 'x' } })); a(!M.dogrula({ ...w, kategoriler: { 
   const h = M.aralikOzet(w, '2026-12-28', '2027-01-03');
   a(h.gider === 1200 && JSON.stringify(h.kategoriler) === '[["Ev",900],["Market",300]]');
 }
+{ // Günlük harcanabilir para
+  const v = M.tamamla(M.bos()), g = '2027-01-22', h = (id, tur, tutar, tarih, ek) => v.hareketler.push({ id, tur, tutar, tarih, kategori: 'M', ...ek });   // ay sonuna 10 gün
+  a.strictEqual(M.gunluk(v, g).gelirVar, false);
+  h('1', 'gelir', 3000000, '2027-01-15'); h('2', 'gider', 500000, '2027-01-16');
+  v.odemeler.push({ id: 'o', ad: 'Elektrik', tutar: 300000, vade: '2027-01-25', gun: 25, tekrar: 'ay', kategori: 'Fatura' });
+  v.borclar.push({ id: 'b', tur: 'borc', tutar: 200000, vade: '2027-01-30' }, { id: 'b2', tur: 'borc', tutar: 900000, vade: '2027-02-01' }, { id: 'b3', tur: 'alacak', tutar: 7, vade: '2027-01-30' });
+  v.hesaplar.push({ id: 'bir', ad: 'Tatil', tip: 'birikim', baslangic: 0 }); v.transferler.push({ id: 't', tarih: '2027-01-17', tutar: 500000, kaynak: 'ana', hedef: 'bir' });
+  let x = M.gunluk(v, g); a.deepStrictEqual([x.toplam, x.pay, x.kalan, x.gun], [1500000, 150000, 150000, 10]);
+  h('3', 'gider', 40000, g); x = M.gunluk(v, g); a.deepStrictEqual([x.pay, x.bugunku, x.kalan], [150000, 40000, 110000]);
+  M.ode(v, v.odemeler[0], 300000, g, 'f'); h('p', 'gider', 200000, g, { borcId: 'b' }); x = M.gunluk(v, g); a.deepStrictEqual([x.pay, x.kalan], [150000, 110000]);   // fatura ve borç ödemek payı değiştirmez
+  h('4', 'gider', 200000, g); x = M.gunluk(v, g); a.deepStrictEqual([x.kalan, x.yarin], [-90000, 140000]);
+  h('5', 'gider', 9000000, '2027-01-20'); x = M.gunluk(v, g); a(x.toplam < 0 && x.pay === 0);
+  a.strictEqual(M.gunluk(v, '2027-01-31').gun, 1);
+  a.deepStrictEqual([' 1234 567 890 ', 'tr12 0001 0002', 'AB 12-3', '', null].map(M.numara), ['1234567890', 'TR1200010002', 'AB 12-3', '', '']);
+  v.odemeler[0].abone = '0123'; v.butceHafta = { M: 5 }; a(M.dogrula(v)); a(!M.dogrula({ ...v, butceHafta: { M: 'x' } })); v.odemeler[0].abone = 5; a(!M.dogrula(v));
+}
 console.log('Hepsi geçti');

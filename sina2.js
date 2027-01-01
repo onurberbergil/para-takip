@@ -57,4 +57,12 @@ const yeni = () => M.tamamla(M.bos());
   const v = yeni(); v.odemeler.push({ id: 'o', ad: 'Kira', tutar: 100, vade: '2026-12-30', gun: 30, tekrar: 'ay', kategori: 'Ev' }, { id: 'p', ad: 'Eski', tutar: 1, vade: '2026-12-01', tekrar: 'tek' });
   a.deepStrictEqual(M.hatirlat(v, '2026-12-29', 32).map(x => [x.gun, x.metin.slice(0, 11)]), [['2026-12-29', 'Yarın: Kira'], ['2026-12-30', 'Bugün: Kira'], ['2027-01-29', 'Yarın: Kira'], ['2027-01-30', 'Bugün: Kira']]);
 }
+{ // haftalık sınır: eski sürümle birleşince kaybolmaz, güncelleme boşuna damgalamaz
+  const y = yeni(), e = kop(y); delete e.butceHafta;
+  M.damgala(y, e, 1000, 'A'); a.strictEqual(y.ayarG.butceHafta, undefined);
+  const s = kop(y); s.butceHafta = { M: 5 }; M.damgala(s, y, 2000, 'A'); a.strictEqual(s.ayarG.butceHafta, 2000);
+  const p = M.ortakKisim(s), q = M.ortakKisim(e), r = M.birlestir(p, q); a.deepStrictEqual(r.butceHafta, { M: 5 }); a.strictEqual(JSON.stringify(r), JSON.stringify(M.birlestir(q, p)));
+  const t = M.birlestir(q, q); a.deepStrictEqual(t.butceHafta, {}); a(M.dogrula(t));
+  const k = kop(s); M.ilkDamga(k, 9000, 'Eş', false); a.strictEqual(k.ayarG.butceHafta, undefined); M.ilkDamga(k, 9000, 'Eş', true); a.strictEqual(k.ayarG.butceHafta, 9000);
+}
 console.log('Ek testler geçti');

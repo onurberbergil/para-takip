@@ -78,7 +78,7 @@
   /* ---- İki telefonun kayıtlarını birleştirme ----
      Her kayıtta g (son değişiklik anı) var; yeni olan kazanır. Silinenler 'silinen' içinde iz bırakır. */
   const KOL = ['hareketler', 'borclar', 'odemeler', 'transferler', 'hesaplar', 'varliklar'];
-  const AYAR = ['butce', 'kategoriler'];
+  const AYAR = ['butce', 'butceHafta', 'kategoriler'];
   // Kaydetmeden önce: neyin değiştiğini önceki halle karşılaştırıp damgalar
   function damgala(v, eski, simdi, kim) {
     v.silinen = { ...(v.silinen || {}) }; v.ayarG = { ...(v.ayarG || {}) };
@@ -91,7 +91,7 @@
       }
       for (const [id, x] of o) v.silinen[id] = Math.max(simdi, (x.g || 0) + 1);
     }
-    for (const a of AYAR) if (JSON.stringify(eski[a]) !== JSON.stringify(v[a])) v.ayarG[a] = simdi;
+    for (const a of AYAR) if (JSON.stringify(eski[a] || M.bos()[a]) !== JSON.stringify(v[a])) v.ayarG[a] = simdi;
     for (const id in v.silinen) if (simdi - v.silinen[id] > 400 * 864e5) delete v.silinen[id];
     return v;
   }
@@ -120,7 +120,8 @@
     for (const s of AYAR) {
       const ga = (a.ayarG || {})[s] || 0, gb = (b.ayarG || {})[s] || 0;
       const x = ga > gb || (ga === gb && JSON.stringify(a[s]) >= JSON.stringify(b[s])) ? a : b;
-      y[s] = x[s]; y.ayarG[s] = Math.max(ga, gb);
+      // Eski sürümdeki telefonda bulunmayan ayar kaybolmaz
+      y[s] = x[s] || a[s] || b[s] || {}; y.ayarG[s] = Math.max(ga, gb);
     }
     return y;
   }
@@ -139,7 +140,7 @@
     v.hareketler.forEach(h => { if (!h.sayma) h.hesap = M.hesapBul(v, h.hesap).id; });
     v.silinen = {}; v.ayarG = {};
     M.KOL.forEach(k => v[k].forEach(x => { x.kim = kim; }));
-    damgala(v, { butce: v.butce, kategoriler: v.kategoriler }, simdi, kim);
+    damgala(v, Object.fromEntries(AYAR.map(a => [a, v[a]])), simdi, kim);
     if (kuran) AYAR.forEach(a => { v.ayarG[a] = simdi; });
     return v;
   }

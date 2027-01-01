@@ -71,6 +71,13 @@ tr:last-child td{border-bottom:0}
 .ust .secim{flex:1;margin:0}
 .secim button{flex:1;padding:9px 4px;border-radius:10px;font-size:15px;min-height:40px}
 .secim button[aria-pressed]{background:var(--kart);font-weight:600}
+.satir:has(>.kopya){flex-wrap:wrap}
+.kopya{display:flex;align-items:center;gap:12px;width:100%;flex:0 0 100%;min-height:44px;padding:8px 12px;border-radius:11px;background:var(--zemin);text-align:left}
+.kopya .orta{flex:1;min-width:0;overflow-wrap:anywhere}.kopya .no{font-variant-numeric:tabular-nums;font-weight:600}
+.kopya .yap{color:var(--ana);font-weight:600;font-size:15px}
+.kart>.kopya{background:none;padding:12px 16px}
+.gunluk{display:block;width:100%;text-align:left;margin-bottom:12px}.gunluk .kalan{display:block;margin:2px 0 4px}.gunluk .bag{display:block;padding:6px 0 0}
+.aciklama{margin:-4px 4px 8px}
 .pay{margin-right:10px;font-weight:400}
 .cark{width:44px;height:44px;color:var(--ana)}.cark svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 [hidden]{display:none!important}
