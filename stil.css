@@ -71,6 +71,7 @@ tr:last-child td{border-bottom:0}
 .ust .secim{flex:1;margin:0}
 .secim button{flex:1;padding:9px 4px;border-radius:10px;font-size:15px;min-height:40px}
 .secim button[aria-pressed]{background:var(--kart);font-weight:600}
+.pay{margin-right:10px;font-weight:400}
 .cark{width:44px;height:44px;color:var(--ana)}.cark svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 [hidden]{display:none!important}
 .hizli{margin:0 0 14px}

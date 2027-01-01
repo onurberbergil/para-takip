@@ -45,4 +45,11 @@ a.strictEqual(M.bekleyen(w, 'gider', M.aySonu('2026-12')), 400 + 2000 + 7); a.st
 M.ode(w, w.odemeler[3], 900, '2026-12-31', 'mm'); a.strictEqual(w.hareketler.at(-1).tur, 'gelir'); a.strictEqual(w.odemeler[3].vade, '2027-01-31');
 a.deepStrictEqual(M.sonAylar(w, '2027-01', 2).map(x => [x.ay, x.kalan]), [['2027-01', -3000], ['2026-12', 20900]]);
 a(!M.dogrula({ ...w, butce: { A: 'x' } })); a(!M.dogrula({ ...w, kategoriler: { gider: [1], gelir: [] } }));
+{ // Haftalık dağılım: pazartesi-pazar, yıl geçişi, toplama katılmayan kayıt sayılmaz
+  a(M.haftaBasi('2027-01-01') === '2026-12-28' && M.haftaBasi('2027-01-03') === '2026-12-28' && M.haftaBasi('2027-01-04') === '2027-01-04' && M.gunEkle('2026-12-28', 6) === '2027-01-03');
+  const w = M.bos(), e = (tarih, kategori, tutar, ek) => w.hareketler.push({ id: tarih + kategori, tur: 'gider', tarih, kategori, tutar, ...ek });
+  e('2026-12-27', 'Market', 1); e('2026-12-28', 'Market', 100); e('2027-01-03', 'Market', 200); e('2027-01-02', 'Ev', 900); e('2027-01-04', 'Ev', 5); e('2026-12-30', 'Ev', 7, { sayma: true });
+  const h = M.aralikOzet(w, '2026-12-28', '2027-01-03');
+  a(h.gider === 1200 && JSON.stringify(h.kategoriler) === '[["Ev",900],["Market",300]]');
+}
 console.log('Hepsi geçti');

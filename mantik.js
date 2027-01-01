@@ -92,8 +92,12 @@
     return Array.from({ length: n }, (_, i) => { const m = bugun(new Date(y, a - 1 - i, 1)).slice(0, 7), o = ayOzet(v, m); return { ay: m, gelir: o.gelir, gider: o.gider, kalan: o.kalan }; });
   }
 
-  function ayOzet(v, ay) {
-    const l = sayilan(v).filter(h => h.tarih.startsWith(ay));
+  const gunEkle = (t, n) => { const [y, a, g] = t.split('-').map(Number); return bugun(new Date(y, a - 1, g + n)); };
+  // Hafta pazartesi başlar
+  const haftaBasi = t => { const [y, a, g] = t.split('-').map(Number); return gunEkle(t, -((new Date(y, a - 1, g).getDay() + 6) % 7)); };
+  const ayOzet = (v, ay) => ozetle(sayilan(v).filter(h => h.tarih.startsWith(ay)));
+  const aralikOzet = (v, bas, son) => ozetle(sayilan(v).filter(h => h.tarih >= bas && h.tarih <= son));
+  function ozetle(l) {
     const gelir = topla(l.filter(h => h.tur === 'gelir')), gider = topla(l.filter(h => h.tur === 'gider'));
     const k = {};
     l.filter(h => h.tur === 'gider').forEach(h => { k[h.kategori] = (k[h.kategori] || 0) + h.tutar; });
@@ -175,6 +179,6 @@
     return sat.join('\r\n') + '\r\n';
   }
 
-  const M = { hesapBul, bakiye, toplamlar, hesapKullaniliyor, aylikGereken, sik, yilAylari, tamamla, bekleyen, aySonu, sonAylar, kurus, tl, bugun, sonraki, gunFark, bos, ayOzet, borcOdenen, borcKalan, borcToplam, ode, hareketSil, dogrula, csv, ics };
+  const M = { hesapBul, bakiye, toplamlar, hesapKullaniliyor, aylikGereken, sik, yilAylari, tamamla, bekleyen, aySonu, sonAylar, kurus, tl, bugun, sonraki, gunFark, bos, ayOzet, aralikOzet, haftaBasi, gunEkle, borcOdenen, borcKalan, borcToplam, ode, hareketSil, dogrula, csv, ics };
   if (typeof module !== 'undefined') module.exports = M; else kok.M = M;
 })(this);

@@ -1,6 +1,6 @@
 // Önce internet (güncel sürüm), olmazsa telefondaki kopya
-const AD = 'paratakip-3';
-const DOSYA = ['./', 'index.html', 'stil.css?v=3', 'mantik.js?v=3', 'ek.js?v=3', 'uygulama.js?v=3', 'ekler.js?v=3', 'manifest.webmanifest', 'simge-180.png', 'simge-192.png', 'simge-512.png'];
+const AD = 'paratakip-4';
+const DOSYA = ['./', 'index.html', 'stil.css?v=4', 'mantik.js?v=4', 'ek.js?v=4', 'uygulama.js?v=4', 'ekler.js?v=4', 'manifest.webmanifest', 'simge-180.png', 'simge-192.png', 'simge-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(AD).then(c => c.addAll(DOSYA)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(x => x.startsWith('paratakip-') && x !== AD).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
